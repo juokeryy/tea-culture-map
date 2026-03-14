@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#7cb342">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="茶文化地图">
+    <title>茶文化国际交往图 - 茶文化研究会</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", Arial, sans-serif; 
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        .header {
+            text-align: center;
+            padding: 15px 10px;
+            background: rgba(0,0,0,0.3);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header h1 { 
+            font-size: 20px; 
+            margin-bottom: 5px;
+            color: #7cb342;
+        }
+        .header p { color: #aaa; font-size: 12px; }
+        #map-container { 
+            width: 100%; 
+            height: calc(100vh - 80px); 
+            min-height: 500px;
+        }
+        .tooltip {
+            background: rgba(0,0,0,0.95);
+            border: 1px solid #7cb342;
+            border-radius: 8px;
+            padding: 12px;
+            max-width: 280px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .tooltip h3 { color: #7cb342; margin-bottom: 8px; font-size: 15px; }
+        .tooltip .label { color: #aaa; font-size: 11px; }
+        .tooltip .value { color: #fff; }
+        .legend-info {
+            position: fixed;
+            bottom: 15px;
+            left: 15px;
+            background: rgba(0,0,0,0.8);
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #7cb342;
+            font-size: 11px;
+            max-width: 200px;
+            z-index: 100;
+        }
+        .legend-info h4 { color: #7cb342; margin-bottom: 6px; font-size: 13px; }
+        .legend-info p { margin: 3px 0; color: #ccc; }
+        .install-tip {
+            position: fixed;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(124, 179, 66, 0.95);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 13px;
+            z-index: 200;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+        .install-tip.show { display: block; }
+        @keyframes slideDown { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        .close-tip { margin-left: 10px; cursor: pointer; font-weight: bold; }
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 400px;
+            font-size: 16px;
+            color: #7cb342;
+            flex-direction: column;
+        }
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(124, 179, 66, 0.3);
+            border-top-color: #7cb342;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* 移动端优化 */
+        @media (max-width: 768px) {
+            .header h1 { font-size: 18px; }
+            .header p { font-size: 11px; }
+            .legend-info { 
+                bottom: 10px; 
+                left: 10px; 
+                max-width: 160px;
+                padding: 10px;
+            }
+            .legend-info h4 { font-size: 12px; }
+            .legend-info p { font-size: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🍵 茶文化国际交往图</h1>
+        <p>茶文化研究会 | 双指缩放 | 点击国家查看详情</p>
+    </div>
+    <div id="map-container">
+        <div class="loading">
+            <div class="loading-spinner"></div>
+            <div>正在加载地图...</div>
+        </div>
+    </div>
+    <div class="legend-info">
+        <h4>📊 图例</h4>
+        <p>● 茶文化国家</p>
+        <p>— 交流路线</p>
+        <p>粗细=交流强度</p>
+    </div>
+    <div class="install-tip" id="installTip">
+        添加到主屏幕，像 App 一样使用
+        <span class="close-tip" onclick="this.parentElement.classList.remove('show')">✕</span>
+    </div>
+
+    <script>
+        // 茶文化国家数据（21 国）
+        const teaCountries = {
+            '中国': { coord: [104.1954, 35.8617], oneLine: '世界茶文化发源地，六大茶类齐全', teaTypes: ['绿茶', '红茶', '乌龙茶', '普洱茶', '白茶', '黄茶'], custom: '茶道起源，功夫茶文化', history: '5000+ 年种茶历史' },
+            '日本': { coord: [138.2529, 36.2048], oneLine: '茶道禅意合一，抹茶文化精致', teaTypes: ['抹茶', '煎茶', '玉露', '玄米茶'], custom: '茶道（茶の湯），禅茶一味', history: '9 世纪传入' },
+            '英国': { coord: [-3.4360, 55.0968], oneLine: '下午茶社交传统，红茶加奶经典', teaTypes: ['英式早餐茶', '伯爵茶', '下午茶'], custom: '下午茶传统，牛奶加茶', history: '17 世纪传入' },
+            '印度': { coord: [78.9629, 20.5937], oneLine: '香料奶茶飘香，阿萨姆大吉岭闻名', teaTypes: ['阿萨姆红茶', '大吉岭红茶', '尼尔吉里'], custom: '玛萨拉茶（香料奶茶）', history: '19 世纪英国引入' },
+            '摩洛哥': { coord: [-7.0926, 31.7919], oneLine: '薄荷茶待客礼仪，三次倒茶仪式', teaTypes: ['薄荷绿茶'], custom: '薄荷茶仪式，三次倒茶', history: '19 世纪传入' },
+            '土耳其': { coord: [35.2433, 38.9637], oneLine: '郁金香杯品红茶，双壶冲泡技艺', teaTypes: ['土耳其红茶'], custom: '郁金香形茶杯，双茶壶', history: '20 世纪广泛种植' },
+            '俄罗斯': { coord: [105.3188, 61.5240], oneLine: '茶炊煮茶传统，柠檬糖调味', teaTypes: ['红茶', '草本茶'], custom: '茶炊（Samovar）', history: '17 世纪传入' },
+            '斯里兰卡': { coord: [80.7718, 7.2906], oneLine: '锡兰红茶纯正，高山茶园优质', teaTypes: ['锡兰红茶'], custom: '纯饮或加奶', history: '19 世纪英国引入' },
+            '肯尼亚': { coord: [37.9062, -0.0236], oneLine: '非洲最大产茶国，CTC 红茶工艺', teaTypes: ['红茶'], custom: '浓茶加奶加糖', history: '20 世纪初种植' },
+            '越南': { coord: [108.2772, 14.0583], oneLine: '莲花茶香独特，艺术茶艺表演', teaTypes: ['绿茶', '莲花茶', '艺术茶'], custom: '莲花茶，茶艺表演', history: '古老种茶传统' },
+            '伊朗': { coord: [53.6880, 32.4279], oneLine: '波斯茶壶优雅，方糖含茶饮用', teaTypes: ['红茶', '草本茶'], custom: '波斯茶壶，方糖含饮', history: '17 世纪传入' },
+            '巴基斯坦': { coord: [69.3451, 30.3753], oneLine: '绿奶茶咸香独特，每日多次饮茶', teaTypes: ['绿奶茶', '红茶'], custom: '咸奶茶', history: '英殖民引入' },
+            '泰国': { coord: [100.9925, 13.5245], oneLine: '泰式冰茶清凉，手标红茶经典', teaTypes: ['泰式红茶', '绿茶'], custom: '冰茶加炼乳', history: '20 世纪发展' },
+            '马来西亚': { coord: [102.2637, 4.2105], oneLine: '拉茶技艺独特，椰浆茶浓郁', teaTypes: ['拉茶', '红茶'], custom: '拉茶表演，椰浆茶', history: '多元文化融合' },
+            '印度尼西亚': { coord: [113.9213, -0.7893], oneLine: '爪哇红茶醇厚，热带茶园广袤', teaTypes: ['红茶', '绿茶'], custom: '甜茶加冰', history: '17 世纪荷兰引入' },
+            '阿根廷': { coord: [-63.6167, -38.4161], oneLine: '马黛茶国民饮品，共享茶壶', teaTypes: ['马黛茶'], custom: '马黛茶共享', history: '原住民传统' },
+            '美国': { coord: [-95.7129, 37.0902], oneLine: '冰茶发明地，茶包商业化', teaTypes: ['冰茶', '绿茶', '草本茶'], custom: '冰茶加柠檬', history: '1904 年冰茶发明' },
+            '德国': { coord: [10.4515, 51.1657], oneLine: '花草茶养生，东弗里西亚红茶', teaTypes: ['花草茶', '红茶'], custom: '花草茶养生', history: '17 世纪传入' },
+            '新西兰': { coord: [174.8860, -40.9006], oneLine: '毛利茶仪式，英式下午茶传承', teaTypes: ['红茶', '草本茶'], custom: '毛利茶仪', history: '英殖民传承' },
+            '台湾': { coord: [120.9605, 23.9739], oneLine: '乌龙茶精湛，珍珠奶茶创新', teaTypes: ['乌龙茶', '高山茶', '珍珠奶茶'], custom: '茶艺馆，珍珠奶茶', history: '福建茶种传承' },
+            '澳大利亚': { coord: [133.7751, -25.2744], oneLine: '英式下午茶，咖啡文化并存', teaTypes: ['红茶', '草本茶'], custom: '下午茶', history: '英殖民传承' }
+        };
+
+        const relations = [
+            { from: '中国', to: '日本', strength: 3, info: '遣唐使传茶' }, { from: '中国', to: '英国', strength: 2, info: '茶马古道' },
+            { from: '中国', to: '印度', strength: 2, info: '古代商路' }, { from: '中国', to: '摩洛哥', strength: 1, info: '丝路贸易' },
+            { from: '中国', to: '土耳其', strength: 1, info: '丝路文化' }, { from: '中国', to: '俄罗斯', strength: 2, info: '万里茶路' },
+            { from: '中国', to: '斯里兰卡', strength: 2, info: '郑和船队' }, { from: '中国', to: '肯尼亚', strength: 1, info: '农业合作' },
+            { from: '中国', to: '越南', strength: 3, info: '茶种同源' }, { from: '中国', to: '台湾', strength: 3, info: '茶艺传承' },
+            { from: '中国', to: '泰国', strength: 2, info: '朝贡贸易' }, { from: '中国', to: '马来西亚', strength: 2, info: '华人移民' },
+            { from: '日本', to: '英国', strength: 1, info: '抹茶出口' }, { from: '日本', to: '台湾', strength: 2, info: '日治茶业' },
+            { from: '英国', to: '印度', strength: 3, info: '东印度公司' }, { from: '英国', to: '斯里兰卡', strength: 3, info: '锡兰红茶' },
+            { from: '英国', to: '肯尼亚', strength: 2, info: '殖民引入' }, { from: '英国', to: '美国', strength: 2, info: '波士顿茶党' },
+            { from: '英国', to: '澳大利亚', strength: 2, info: '下午茶传承' }, { from: '印度', to: '斯里兰卡', strength: 2, info: '同宗品种' },
+            { from: '印度', to: '巴基斯坦', strength: 3, info: '奶茶传统' }, { from: '印度', to: '伊朗', strength: 1, info: '红茶贸易' },
+            { from: '摩洛哥', to: '土耳其', strength: 1, info: '伊斯兰茶文化' }, { from: '摩洛哥', to: '伊朗', strength: 1, info: '中东茶路' },
+            { from: '土耳其', to: '伊朗', strength: 2, info: '波斯突厥' }, { from: '俄罗斯', to: '伊朗', strength: 1, info: '里海贸易' },
+            { from: '越南', to: '泰国', strength: 1, info: '东南亚交流' }, { from: '泰国', to: '马来西亚', strength: 2, info: '拉茶共享' },
+            { from: '马来西亚', to: '印度尼西亚', strength: 1, info: '南洋茶路' }, { from: '阿根廷', to: '美国', strength: 1, info: '马黛茶出口' }
+        ];
+
+        // 加载世界地图
+        async function loadWorldMap() {
+            const sources = [
+                'https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js',
+                'https://lib.baomitu.com/echarts/4.9.0/map/js/world.js',
+                'https://cdn.bootcdn.net/ajax/libs/echarts/4.9.0/map/js/world.js'
+            ];
+            for (const src of sources) {
+                try {
+                    await new Promise((resolve, reject) => {
+                        const script = document.createElement('script');
+                        script.src = src;
+                        script.onload = resolve;
+                        script.onerror = reject;
+                        document.head.appendChild(script);
+                    });
+                    return true;
+                } catch (e) { continue; }
+            }
+            return false;
+        }
+
+        function initMap() {
+            const chart = echarts.init(document.getElementById('map-container'));
+            const scatterData = Object.entries(teaCountries).map(([name, data]) => ({
+                name: name, value: [...data.coord, 1], symbolSize: 12, itemStyle: { color: '#7cb342' }
+            }));
+            const linesData = relations.map(rel => ({
+                coords: [teaCountries[rel.from].coord, teaCountries[rel.to].coord],
+                value: rel.info, lineStyle: { width: rel.strength * 0.8, opacity: 0.6, curveness: 0.2, color: '#7cb342' }
+            }));
+
+            // 移动端适配：字体更小，label 宽度更小
+            const isMobile = window.innerWidth < 768;
+            
+            const option = {
+                backgroundColor: 'transparent',
+                geo: {
+                    map: 'world', roam: true, zoom: 1.2, label: { show: false },
+                    itemStyle: { areaColor: '#3a4a5a', borderColor: '#5a6a7a', borderWidth: 1 },
+                    emphasis: { itemStyle: { areaColor: '#4a5a6a' } }
+                },
+                series: [
+                    {
+                        type: 'lines', coordinateSystem: 'geo', data: linesData,
+                        lineStyle: { color: '#7cb342', width: 1, opacity: 0.5, curveness: 0.2 },
+                        emphasis: { lineStyle: { opacity: 0.8 } }
+                    },
+                    {
+                        type: 'effectScatter', coordinateSystem: 'geo', data: scatterData, symbolSize: 12,
+                        rippleEffect: { brushType: 'stroke', scale: 3 },
+                        label: {
+                            show: true, position: 'right', offset: [8, 0],
+                            formatter: (p) => `${p.name}\n${teaCountries[p.name].oneLine}`,
+                            color: '#fff', fontSize: isMobile ? 9 : 10, lineHeight: 14,
+                            backgroundColor: 'rgba(0,0,0,0.7)', padding: [4, 6], borderRadius: 4, width: isMobile ? 100 : 140
+                        },
+                        itemStyle: { color: '#7cb342', shadowBlur: 10, shadowColor: '#7cb342' },
+                        emphasis: { scale: true, label: { show: true } }
+                    }
+                ],
+                tooltip: {
+                    trigger: 'item', backgroundColor: 'rgba(0,0,0,0.95)', borderColor: '#7cb342', textStyle: { color: '#fff' },
+                    formatter: (p) => {
+                        if (p.seriesType === 'effectScatter') {
+                            const c = teaCountries[p.name];
+                            return `<div class="tooltip"><h3>🍵 ${p.name}</h3>
+                                <div class="label">特点：</div><div class="value">${c.oneLine}</div><br>
+                                <div class="label">茶品种：</div><div class="value">${c.teaTypes.join(', ')}</div><br>
+                                <div class="label">习俗：</div><div class="value">${c.custom}</div><br>
+                                <div class="label">历史：</div><div class="value">${c.history}</div></div>`;
+                        }
+                        if (p.seriesType === 'lines') {
+                            return `<div class="tooltip"><h3>✈️ 交流</h3>
+                                <div class="label">路线：</div><div class="value">${p.data.coords[0][0]} → ${p.data.coords[1][0]}</div><br>
+                                <div class="label">内容：</div><div class="value">${p.data.value}</div></div>`;
+                        }
+                        return p.name || '';
+                    }
+                },
+                legend: {
+                    show: true, orient: 'vertical', right: 10, top: 10, textStyle: { color: '#fff', fontSize: isMobile ? 11 : 12 },
+                    backgroundColor: 'rgba(0,0,0,0.5)', padding: 8, borderRadius: 5, data: ['茶文化国家', '交流路线']
+                }
+            };
+            chart.setOption(option);
+            window.addEventListener('resize', () => chart.resize());
+            document.querySelector('.loading').style.display = 'none';
+        }
+
+        // PWA 安装提示
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            setTimeout(() => document.getElementById('installTip').classList.add('show'), 2000);
+        });
+
+        // 注册 Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(console.error);
+        }
+
+        // 页面加载
+        window.addEventListener('load', async () => {
+            const loaded = await loadWorldMap();
+            if (loaded && typeof echarts !== 'undefined') {
+                setTimeout(initMap, 300);
+            } else {
+                document.getElementById('map-container').innerHTML = 
+                    '<div style="display:flex;justify-content:center;align-items:center;height:400px;color:#ff6b6b;text-align:center;padding:20px;">' +
+                    '地图加载失败，请刷新页面<br><small style="color:#aaa;margin-top:10px;display:block;">检查网络后重试</small></div>';
+            }
+        });
+    </script>
+</body>
+</html>
