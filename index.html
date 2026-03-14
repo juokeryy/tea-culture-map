@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="茶文化地图">
-    <title>茶文化国际交往图 - 茶文化研究会</title>
+    <title>茶文化国际分布图 - 茶文化研究会</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -61,7 +61,7 @@
             border-radius: 8px;
             border: 1px solid #7cb342;
             font-size: 11px;
-            max-width: 200px;
+            max-width: 180px;
             z-index: 100;
         }
         .legend-info h4 { color: #7cb342; margin-bottom: 6px; font-size: 13px; }
@@ -103,17 +103,10 @@
             margin-bottom: 15px;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
-        
-        /* 移动端优化 */
         @media (max-width: 768px) {
             .header h1 { font-size: 18px; }
             .header p { font-size: 11px; }
-            .legend-info { 
-                bottom: 10px; 
-                left: 10px; 
-                max-width: 160px;
-                padding: 10px;
-            }
+            .legend-info { bottom: 10px; left: 10px; max-width: 150px; padding: 10px; }
             .legend-info h4 { font-size: 12px; }
             .legend-info p { font-size: 10px; }
         }
@@ -121,7 +114,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>🍵 茶文化国际交往图</h1>
+        <h1>🍵 茶文化国际分布图</h1>
         <p>茶文化研究会 | 双指缩放 | 点击国家查看详情</p>
     </div>
     <div id="map-container">
@@ -132,9 +125,8 @@
     </div>
     <div class="legend-info">
         <h4>📊 图例</h4>
-        <p>● 茶文化国家</p>
-        <p>— 交流路线</p>
-        <p>粗细=交流强度</p>
+        <p>● 茶文化特色国家</p>
+        <p>点击查看详情</p>
     </div>
     <div class="install-tip" id="installTip">
         添加到主屏幕，像 App 一样使用
@@ -167,24 +159,6 @@
             '澳大利亚': { coord: [133.7751, -25.2744], oneLine: '英式下午茶，咖啡文化并存', teaTypes: ['红茶', '草本茶'], custom: '下午茶', history: '英殖民传承' }
         };
 
-        const relations = [
-            { from: '中国', to: '日本', strength: 3, info: '遣唐使传茶' }, { from: '中国', to: '英国', strength: 2, info: '茶马古道' },
-            { from: '中国', to: '印度', strength: 2, info: '古代商路' }, { from: '中国', to: '摩洛哥', strength: 1, info: '丝路贸易' },
-            { from: '中国', to: '土耳其', strength: 1, info: '丝路文化' }, { from: '中国', to: '俄罗斯', strength: 2, info: '万里茶路' },
-            { from: '中国', to: '斯里兰卡', strength: 2, info: '郑和船队' }, { from: '中国', to: '肯尼亚', strength: 1, info: '农业合作' },
-            { from: '中国', to: '越南', strength: 3, info: '茶种同源' }, { from: '中国', to: '台湾', strength: 3, info: '茶艺传承' },
-            { from: '中国', to: '泰国', strength: 2, info: '朝贡贸易' }, { from: '中国', to: '马来西亚', strength: 2, info: '华人移民' },
-            { from: '日本', to: '英国', strength: 1, info: '抹茶出口' }, { from: '日本', to: '台湾', strength: 2, info: '日治茶业' },
-            { from: '英国', to: '印度', strength: 3, info: '东印度公司' }, { from: '英国', to: '斯里兰卡', strength: 3, info: '锡兰红茶' },
-            { from: '英国', to: '肯尼亚', strength: 2, info: '殖民引入' }, { from: '英国', to: '美国', strength: 2, info: '波士顿茶党' },
-            { from: '英国', to: '澳大利亚', strength: 2, info: '下午茶传承' }, { from: '印度', to: '斯里兰卡', strength: 2, info: '同宗品种' },
-            { from: '印度', to: '巴基斯坦', strength: 3, info: '奶茶传统' }, { from: '印度', to: '伊朗', strength: 1, info: '红茶贸易' },
-            { from: '摩洛哥', to: '土耳其', strength: 1, info: '伊斯兰茶文化' }, { from: '摩洛哥', to: '伊朗', strength: 1, info: '中东茶路' },
-            { from: '土耳其', to: '伊朗', strength: 2, info: '波斯突厥' }, { from: '俄罗斯', to: '伊朗', strength: 1, info: '里海贸易' },
-            { from: '越南', to: '泰国', strength: 1, info: '东南亚交流' }, { from: '泰国', to: '马来西亚', strength: 2, info: '拉茶共享' },
-            { from: '马来西亚', to: '印度尼西亚', strength: 1, info: '南洋茶路' }, { from: '阿根廷', to: '美国', strength: 1, info: '马黛茶出口' }
-        ];
-
         // 加载世界地图
         async function loadWorldMap() {
             const sources = [
@@ -210,14 +184,9 @@
         function initMap() {
             const chart = echarts.init(document.getElementById('map-container'));
             const scatterData = Object.entries(teaCountries).map(([name, data]) => ({
-                name: name, value: [...data.coord, 1], symbolSize: 12, itemStyle: { color: '#7cb342' }
-            }));
-            const linesData = relations.map(rel => ({
-                coords: [teaCountries[rel.from].coord, teaCountries[rel.to].coord],
-                value: rel.info, lineStyle: { width: rel.strength * 0.8, opacity: 0.6, curveness: 0.2, color: '#7cb342' }
+                name: name, value: [...data.coord, 1], symbolSize: 14, itemStyle: { color: '#7cb342' }
             }));
 
-            // 移动端适配：字体更小，label 宽度更小
             const isMobile = window.innerWidth < 768;
             
             const option = {
@@ -229,18 +198,13 @@
                 },
                 series: [
                     {
-                        type: 'lines', coordinateSystem: 'geo', data: linesData,
-                        lineStyle: { color: '#7cb342', width: 1, opacity: 0.5, curveness: 0.2 },
-                        emphasis: { lineStyle: { opacity: 0.8 } }
-                    },
-                    {
-                        type: 'effectScatter', coordinateSystem: 'geo', data: scatterData, symbolSize: 12,
+                        type: 'effectScatter', coordinateSystem: 'geo', data: scatterData, symbolSize: 14,
                         rippleEffect: { brushType: 'stroke', scale: 3 },
                         label: {
                             show: true, position: 'right', offset: [8, 0],
                             formatter: (p) => `${p.name}\n${teaCountries[p.name].oneLine}`,
-                            color: '#fff', fontSize: isMobile ? 9 : 10, lineHeight: 14,
-                            backgroundColor: 'rgba(0,0,0,0.7)', padding: [4, 6], borderRadius: 4, width: isMobile ? 100 : 140
+                            color: '#fff', fontSize: isMobile ? 10 : 11, lineHeight: 15,
+                            backgroundColor: 'rgba(0,0,0,0.7)', padding: [5, 7], borderRadius: 4, width: isMobile ? 110 : 150
                         },
                         itemStyle: { color: '#7cb342', shadowBlur: 10, shadowColor: '#7cb342' },
                         emphasis: { scale: true, label: { show: true } }
@@ -257,17 +221,12 @@
                                 <div class="label">习俗：</div><div class="value">${c.custom}</div><br>
                                 <div class="label">历史：</div><div class="value">${c.history}</div></div>`;
                         }
-                        if (p.seriesType === 'lines') {
-                            return `<div class="tooltip"><h3>✈️ 交流</h3>
-                                <div class="label">路线：</div><div class="value">${p.data.coords[0][0]} → ${p.data.coords[1][0]}</div><br>
-                                <div class="label">内容：</div><div class="value">${p.data.value}</div></div>`;
-                        }
                         return p.name || '';
                     }
                 },
                 legend: {
                     show: true, orient: 'vertical', right: 10, top: 10, textStyle: { color: '#fff', fontSize: isMobile ? 11 : 12 },
-                    backgroundColor: 'rgba(0,0,0,0.5)', padding: 8, borderRadius: 5, data: ['茶文化国家', '交流路线']
+                    backgroundColor: 'rgba(0,0,0,0.5)', padding: 8, borderRadius: 5, data: ['茶文化特色国家']
                 }
             };
             chart.setOption(option);
